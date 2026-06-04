@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0a0e1a">
+<title>♻ E-Waste Arcade</title>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Exo+2:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a0e1a;--bg2:#111827;--bg3:#1a2235;
+  --green:#00ff88;--cyan:#00e5ff;--yellow:#ffd600;
+  --pink:#ff4d8d;--red:#ff3d3d;--orange:#ff7043;
+  --white:#f0f4ff;--muted:#4a5568;--card:#151e30;--bdr:#1e2d45;
+}
+/* ── base ── */
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{background:var(--bg);color:var(--white);font-family:'Exo 2',sans-serif;overscroll-behavior:none}
+
+/* ── screens: hidden by default, shown by JS ── */
+.page{display:none;min-height:100svh;width:100%}
+.page.on{display:flex;flex-direction:column}
+
+/* special: menu centres content */
+#pg-menu.on{align-items:center;justify-content:center}
+
+/* ── scanline overlay ── */
+body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:9999;
+  background:repeating-linear-gradient(180deg,transparent 0,transparent 2px,rgba(0,0,0,0.04) 2px,rgba(0,0,0,0.04) 4px)}
+
+/* ══════ MENU ══════ */
+#pg-menu{padding:20px 16px 70px;text-align:center;position:relative}
+.mbg{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0}
+.ptcl{position:absolute;border-radius:50%;animation:pfloat linear infinite}
+@keyframes pfloat{0%{opacity:0;transform:translateY(105vh)}8%{opacity:1}92%{opacity:1}100%{opacity:0;transform:translateY(-60px)}}
+.mcnt{position:relative;z-index:1;width:100%;max-width:500px}
+.logo-img{width:min(340px,88vw);height:auto;margin-bottom:24px;
+  filter:drop-shadow(0 0 18px rgba(0,255,136,0.45)) drop-shadow(0 4px 24px rgba(0,0,0,0.7));
+  animation:logoFloat 3s ease-in-out infinite}
+@keyframes logoFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+.ggrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px}
+.gcard{background:var(--card);border:1px solid var(--bdr);border-radius:14px;
+  padding:16px 12px;cursor:pointer;position:relative;overflow:hidden;text-align:left;
+  transition:transform .12s}
+.gcard:active{transform:scale(.95)}
+.gcard::before{content:'';position:absolute;top:0;left:0;right:0;height:3px}
+.gcard:nth-child(1)::before{background:linear-gradient(90deg,var(--green),var(--cyan))}
+.gcard:nth-child(2)::before{background:linear-gradient(90deg,var(--cyan),var(--pink))}
+.gcard:nth-child(3)::before{background:linear-gradient(90deg,var(--yellow),var(--orange))}
+.gcard:nth-child(4)::before{background:linear-gradient(90deg,var(--pink),var(--red))}
+.gn{font-family:'Press Start 2P',monospace;font-size:7px;color:var(--muted);margin-bottom:7px;letter-spacing:1px}
+.gi{font-size:28px;display:block;margin-bottom:8px}
+.gt{font-size:clamp(10px,3vw,13px);font-weight:800;margin-bottom:5px}
+.gd{font-size:10px;color:var(--muted);line-height:1.5}
+.gbdg{position:absolute;top:10px;right:10px;font-size:7px;padding:2px 8px;border-radius:20px;font-weight:700}
+.e{background:rgba(0,255,136,.12);color:var(--green);border:1px solid var(--green)}
+.m{background:rgba(0,229,255,.12);color:var(--cyan);border:1px solid var(--cyan)}
+.h{background:rgba(255,214,0,.12);color:var(--yellow);border:1px solid var(--yellow)}
+.ep{background:rgba(255,77,141,.12);color:var(--pink);border:1px solid var(--pink)}
+.mfooter{font-size:9px;color:var(--muted);line-height:2}
+
+/* ══════ SHARED ══════ */
+.topbar{display:flex;align-items:center;gap:10px;
+  padding:10px 14px;background:var(--bg2);border-bottom:1px solid var(--bdr);flex-shrink:0}
+.bbtn{background:var(--bg3);border:1px solid var(--bdr);color:var(--white);
+  padding:9px 14px;border-radius:8px;cursor:pointer;font-family:'Exo 2',sans-serif;
+  font-size:12px;font-weight:700;min-height:44px;min-width:44px;flex-shrink:0;touch-action:manipulation}
+.bbtn:active{background:var(--bdr)}
+.gtitle{font-family:'Press Start 2P',monospace;font-size:clamp(8px,2vw,12px);
+  color:var(--green);flex:1;text-align:center}
+.hud{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;
+  padding:8px 12px;background:var(--bg2);border-bottom:1px solid var(--bdr);flex-shrink:0}
+.hi{background:var(--bg3);border:1px solid var(--bdr);border-radius:8px;padding:5px 12px;text-align:center}
+.hl{font-size:7px;color:var(--muted);letter-spacing:1px;display:block}
+.hv{font-size:15px;font-weight:800}
+.gamebody{flex:1;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch}
+
+/* modals */
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:500;
+  display:none;align-items:center;justify-content:center;padding:16px}
+.modal.on{display:flex}
+.mbox{background:var(--bg2);border:1px solid var(--bdr);border-radius:16px;
+  padding:20px;max-width:440px;width:100%;text-align:center}
+.mbox h2{font-size:clamp(14px,4vw,20px);font-weight:800;color:var(--green);margin-bottom:8px}
+.mbox p{color:var(--muted);font-size:12px;line-height:1.7;margin-bottom:14px}
+.factbox{background:var(--bg3);border-left:3px solid var(--cyan);border-radius:8px;
+  padding:10px 14px;font-size:11px;color:var(--cyan);line-height:1.7;
+  margin-bottom:14px;text-align:left}
+.factbox::before{content:'💡 DID YOU KNOW?  ';color:var(--yellow);font-size:9px;font-weight:800;display:block;margin-bottom:3px}
+.sbd{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.sc{background:var(--bg3);border:1px solid var(--bdr);border-radius:8px;padding:8px;text-align:center}
+.sc .v{font-size:18px;font-weight:800;color:var(--green)}
+.sc .l{font-size:8px;color:var(--muted);letter-spacing:1px}
+.grade{font-size:40px;display:block;margin:6px 0}
+.mbtns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:4px}
+.pok{background:linear-gradient(135deg,var(--green),var(--cyan));border:none;color:#000;
+  padding:13px 26px;border-radius:10px;font-family:'Exo 2',sans-serif;font-size:14px;
+  font-weight:800;cursor:pointer;min-height:48px;touch-action:manipulation}
+.pok:active{opacity:.85}
+.pout{background:var(--bg3);border:1px solid var(--bdr);color:var(--white);
+  padding:11px 20px;border-radius:10px;font-family:'Exo 2',sans-serif;font-size:13px;
+  font-weight:600;cursor:pointer;min-height:48px;touch-action:manipulation}
+.pout:active{border-color:var(--cyan);color:var(--cyan)}
+
+/* ══════ GAME 1 ══════ */
+.g1arena{max-width:580px;margin:0 auto;padding:14px}
+.g1prog{display:flex;gap:6px;justify-content:center;margin-bottom:16px;flex-wrap:wrap}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--bdr);transition:background .2s,transform .15s}
+.dot.ok{background:var(--green)}.dot.bad{background:var(--red)}.dot.now{background:var(--cyan);transform:scale(1.4)}
+.ishow{text-align:center;margin-bottom:22px}
+.iico{font-size:68px;display:block;margin-bottom:10px;line-height:1;filter:drop-shadow(0 0 10px rgba(0,229,255,.5))}
+.inm{font-size:16px;font-weight:800;letter-spacing:1px}
+.ihint{font-size:11px;color:var(--muted);margin-top:5px}
+.bins{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.bin{border:2px solid;border-radius:14px;padding:16px 6px;text-align:center;cursor:pointer;
+  min-height:90px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  gap:5px;touch-action:manipulation;transition:transform .1s;background:var(--bg3)}
+.bin:active{transform:scale(.92)}
+.bin.ew{border-color:#ff4d8d44}.bin.rc{border-color:#00e5ff44}.bin.tr{border-color:#ffd60044}
+.bico{font-size:28px}.bnm{font-size:9px;font-weight:800;letter-spacing:1px}.bsub{font-size:8px;color:var(--muted)}
+@keyframes flOk{0%,100%{background:var(--bg3)}50%{background:rgba(0,255,136,.3);border-color:var(--green)!important}}
+@keyframes flBad{0%,100%{background:var(--bg3)}50%{background:rgba(255,61,61,.25);border-color:var(--red)!important}}
+.bin.fok{animation:flOk .35s}.bin.fbad{animation:flBad .35s}
+/* toast */
+.toast{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);
+  background:var(--bg2);border:2px solid var(--green);border-radius:16px;
+  padding:20px 22px;z-index:600;display:none;width:min(340px,90vw);text-align:center}
+.toast.bad{border-color:var(--red)}
+.tico{font-size:42px;display:block;margin-bottom:8px}
+.tttl{font-size:14px;font-weight:800;margin-bottom:10px}
+.tfact{font-size:11px;color:var(--cyan);background:var(--bg3);
+  border-left:3px solid var(--cyan);border-radius:6px;padding:8px 12px;
+  margin-bottom:14px;text-align:left;line-height:1.6}
+.tfact::before{content:'💡 ';color:var(--yellow)}
+
+/* ══════ GAME 2 ══════ */
+.g2wrap{position:relative;max-width:600px;margin:0 auto;width:100%}
+#g2c{display:block;width:100%;touch-action:none}
+.tz{position:absolute;top:0;height:100%;width:50%;cursor:pointer;touch-action:none}
+#tzL{left:0}#tzR{right:0}
+.g2hint{text-align:center;padding:7px;font-size:11px;color:var(--muted)}
+
+/* ══════ GAME 3 ══════ */
+.qwrap{max-width:560px;margin:0 auto;padding:14px}
+.qhdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.qprog{font-size:11px;color:var(--muted)}
+.qring{width:54px;height:54px;position:relative;flex-shrink:0}
+.qring svg{transform:rotate(-90deg)}
+.rb{fill:none;stroke:var(--bdr);stroke-width:5}
+.rf{fill:none;stroke:var(--green);stroke-width:5;stroke-linecap:round;stroke-dasharray:138;stroke-dashoffset:0;transition:stroke-dashoffset 1s linear,stroke .3s}
+.qnum{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);font-size:14px;font-weight:800}
+.qcard{background:var(--bg3);border:1px solid var(--bdr);border-radius:14px;padding:16px;margin-bottom:12px;text-align:center}
+.qico{font-size:40px;display:block;margin-bottom:10px}
+.qtxt{font-size:clamp(13px,3.5vw,16px);font-weight:700;line-height:1.5}
+.qopts{display:grid;gap:9px}
+.qopt{background:var(--bg3);border:1px solid var(--bdr);border-radius:10px;
+  padding:15px 14px;font-family:'Exo 2',sans-serif;font-size:13px;font-weight:600;
+  color:var(--white);cursor:pointer;text-align:left;display:flex;align-items:center;
+  gap:10px;min-height:52px;touch-action:manipulation;width:100%}
+.qopt:active:not(:disabled){border-color:var(--cyan);color:var(--cyan)}
+.qopt.ok{border-color:var(--green)!important;background:rgba(0,255,136,.1)!important;color:var(--green)!important}
+.qopt.bad{border-color:var(--red)!important;background:rgba(255,61,61,.1)!important;color:var(--red)!important}
+.qopt:disabled{cursor:default}
+.qltr{width:28px;height:28px;border-radius:6px;background:var(--bdr);
+  display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;flex-shrink:0}
+
+/* ══════ GAME 4 ══════ */
+#g4c{display:block;width:105%;touch-action:none;max-width:700px;margin:0 auto}
+.g4hint{text-align:center;font-size:13px;color:var(--muted);padding:6px}
+/* dpad */
+#dpad{display:none;position:fixed;bottom:18px;left:50%;transform:translateX(-50%);
+  z-index:200;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(3,58px);
+  gap:5px;touch-action:none;user-select:none}
+#dpad.on{display:grid}
+.db{background:rgba(10,20,40,.9);border:2px solid var(--bdr);border-radius:10px;
+  font-size:22px;color:rgba(0,255,136,.8);display:flex;align-items:center;justify-content:center;
+  cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none}
+.db.pressed,.db:active{background:var(--green)!important;color:#000;border-color:var(--green)}
+.dg{pointer-events:none}
+
+/* ══════ MUTE ══════ */
+#mbtn{position:fixed;bottom:18px;right:16px;z-index:9999;
+  background:rgba(17,24,37,.92);border:1px solid var(--bdr);color:var(--white);
+  width:46px;height:46px;border-radius:10px;cursor:pointer;font-size:20px;
+  display:flex;align-items:center;justify-content:center;touch-action:manipulation}
+</style>
+</head>
+<body>
+
+<button id="mbtn" onclick="toggleMute()">🔊</button>
+
+<!-- ════ MENU ════ -->
+<div id="pg-menu" class="page on">
+  <div class="mbg" id="mbg"></div>
+  <div class="mcnt">
+    <img src="logo arcade new - Edited.png" alt="E-Waste Arcade Logo" class="logo-img">
+    <div class="ggrid">
+      <div class="gcard" onclick="go(1)">
+        <div class="gn">GAME 01</div><span class="gi">🗂️</span>
+        <div class="gt">SORT &amp; SAVE</div>
+        <div class="gd">Tap the right bin for each item</div>
+        <span class="gbdg e">EASY</span>
+      </div>
+      <div class="gcard" onclick="go(2)">
+        <div class="gn">GAME 02</div><span class="gi">🚛</span>
+        <div class="gt">E-WASTE CATCHER</div>
+        <div class="gd">Tap left/right to move the truck</div>
+        <span class="gbdg m">MEDIUM</span>
+      </div>
+      <div class="gcard" onclick="go(3)">
+        <div class="gn">GAME 03</div><span class="gi">🧠</span>
+        <div class="gt">QUIZ CHALLENGE</div>
+        <div class="gd">10 question · 20 seconds per question</div>
+        <span class="gbdg h">HARD</span>
+      </div>
+      <div class="gcard" onclick="go(4)">
+        <div class="gn">GAME 04</div><span class="gi">🦸</span>
+        <div class="gt">RECYCLING HERO</div>
+        <div class="gd">D-pad: collect &amp; deliver e-waste</div>
+        <span class="gbdg ep">EPIC</span>
+      </div>
+    </div>
+    <div class="mfooter">62 million tonnes of e-waste/year · Only 22% recycled 🌍</div>
+  </div>
+</div>
+
+<!-- ════ GAME 1 ════ -->
+<div id="pg-1" class="page">
+  <div class="topbar">
+    <button class="bbtn" onclick="menu()">← MENU</button>
+    <div class="gtitle">🗂 SORT &amp; SAVE</div>
+  </div>
+  <div class="hud">
+    <div class="hi"><span class="hl">SCORE</span><span class="hv" id="g1sc">0</span></div>
+    <div class="hi"><span class="hl">LEFT</span><span class="hv" id="g1lft">12</span></div>
+    <div class="hi"><span class="hl">✅ CORRECT</span><span class="hv" id="g1cr" style="color:var(--green)">0</span></div>
+  </div>
+  <div class="gamebody">
+    <div class="g1arena">
+      <div class="g1prog" id="g1dots"></div>
+      <div class="ishow">
+        <span class="iico" id="g1ico">📱</span>
+        <div class="inm" id="g1nm">OLD PHONE</div>
+        <div class="ihint">👇 Tap the correct bin below</div>
+      </div>
+      <div class="bins">
+        <div class="bin ew" id="b-ewaste" onclick="tap('ewaste')">
+          <div class="bico">📱</div>
+          <div class="bnm" style="color:var(--pink)">E-WASTE</div>
+          <div class="bsub">Electronics</div>
+        </div>
+        <div class="bin rc" id="b-recycle" onclick="tap('recycle')">
+          <div class="bico">♻️</div>
+          <div class="bnm" style="color:var(--cyan)">RECYCLE</div>
+          <div class="bsub">Paper/Plastic</div>
+        </div>
+        <div class="bin tr" id="b-trash" onclick="tap('trash')">
+          <div class="bico">🗑️</div>
+          <div class="bnm" style="color:var(--yellow)">TRASH</div>
+          <div class="bsub">Non-recyclable</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!-- toast -->
+  <div class="toast" id="g1toast">
+    <span class="tico" id="g1ti">✅</span>
+    <div class="tttl" id="g1tttl">CORRECT!</div>
+    <div class="tfact" id="g1tfact"></div>
+    <button class="pok" style="width:100%" onclick="g1next()">NEXT ITEM →</button>
+  </div>
+  <!-- end modal -->
+  <div class="modal" id="g1end">
+    <div class="mbox">
+      <h2 id="g1etitle">DONE!</h2>
+      <div class="factbox">E-waste is the world's fastest-growing waste stream. Every correct sort helps! ♻</div>
+      <div class="sbd">
+        <div class="sc"><div class="v" id="g1erc">0</div><div class="l">CORRECT</div></div>
+        <div class="sc"><div class="v" id="g1erw" style="color:var(--red)">0</div><div class="l">WRONG</div></div>
+        <div class="sc"><div class="v" id="g1ers">0</div><div class="l">SCORE</div></div>
+      </div>
+      <div class="mbtns">
+        <button class="pok" onclick="init1()">PLAY AGAIN</button>
+        <button class="pout" onclick="menu()">MENU</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════ GAME 2 ════ -->
+<div id="pg-2" class="page">
+  <div class="topbar">
+    <button class="bbtn" onclick="menu()">← MENU</button>
+    <div class="gtitle">🚛 E-WASTE CATCHER</div>
+  </div>
+  <div class="hud">
+    <div class="hi"><span class="hl">SCORE</span><span class="hv" id="g2sc">0</span></div>
+    <div class="hi"><span class="hl">LIVES</span><span class="hv" id="g2lv">❤❤❤</span></div>
+    <div class="hi"><span class="hl">LEVEL</span><span class="hv" id="g2lel">1</span></div>
+  </div>
+  <div class="gamebody">
+    <div class="g2wrap">
+      <canvas id="g2c" width="600" height="400"></canvas>
+      <div class="tz" id="tzL"></div>
+      <div class="tz" id="tzR"></div>
+    </div>
+    <div class="g2hint">👈 TAP LEFT half &nbsp;|&nbsp; TAP RIGHT half 👉 &nbsp;·&nbsp; or ← → arrow keys</div>
+  </div>
+  <div class="modal" id="g2end">
+    <div class="mbox">
+      <span class="grade" id="g2gr">🏆</span>
+      <h2 id="g2et">GAME OVER!</h2>
+      <p id="g2em"></p>
+      <div class="sbd">
+        <div class="sc"><div class="v" id="g2ec">0</div><div class="l">CAUGHT</div></div>
+        <div class="sc"><div class="v" id="g2em2" style="color:var(--red)">0</div><div class="l">MISSED</div></div>
+        <div class="sc"><div class="v" id="g2es">0</div><div class="l">SCORE</div></div>
+      </div>
+      <div class="mbtns">
+        <button class="pok" onclick="init2()">PLAY AGAIN</button>
+        <button class="pout" onclick="menu()">MENU</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════ GAME 3 ════ -->
+<div id="pg-3" class="page">
+  <div class="topbar">
+    <button class="bbtn" onclick="menu()">← MENU</button>
+    <div class="gtitle">🧠 CHALLENGE QUIZ</div>
+  </div>
+  <div class="hud">
+    <div class="hi"><span class="hl">SCORE</span><span class="hv" id="g3sc">0</span></div>
+    <div class="hi"><span class="hl">STREAK 🔥</span><span class="hv" id="g3str">0</span></div>
+  </div>
+  <div class="gamebody">
+    <div class="qwrap">
+      <div class="qhdr">
+        <div class="qprog" id="qpg">Q 1 / 10</div>
+        <div class="qring">
+          <svg viewBox="0 0 48 48" width="54" height="54">
+            <circle class="rb" cx="24" cy="24" r="22"/>
+            <circle class="rf" id="qrf" cx="24" cy="24" r="22"/>
+          </svg>
+          <div class="qnum" id="qtim">20</div>
+        </div>
+      </div>
+      <div class="qcard">
+        <span class="qico" id="qico">♻️</span>
+        <div class="qtxt" id="qtxt">Loading…</div>
+      </div>
+      <div class="qopts" id="qopts"></div>
+    </div>
+  </div>
+  <div class="modal" id="g3end">
+    <div class="mbox">
+      <span class="grade" id="g3gr">🌟</span>
+      <h2 id="g3et">QUIZ COMPLETE!</h2>
+      <p id="g3em"></p>
+      <div class="sbd">
+        <div class="sc"><div class="v" id="g3ec">0</div><div class="l">CORRECT</div></div>
+        <div class="sc"><div class="v" id="g3ew" style="color:var(--red)">0</div><div class="l">WRONG</div></div>
+        <div class="sc"><div class="v" id="g3es">0</div><div class="l">SCORE</div></div>
+      </div>
+      <div class="mbtns">
+        <button class="pok" onclick="init3()">PLAY AGAIN</button>
+        <button class="pout" onclick="menu()">MENU</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ════ GAME 4 ════ -->
+<div id="pg-4" class="page">
+  <div class="topbar">
+    <button class="bbtn" onclick="menu()">← MENU</button>
+    <div class="gtitle">🦸 RECYCLING HERO</div>
+  </div>
+  <div class="hud">
+    <div class="hi"><span class="hl">SCORE</span><span class="hv" id="g4sc">0</span></div>
+    <div class="hi"><span class="hl">CARRYING</span><span class="hv" id="g4it">0</span></div>
+    <div class="hi"><span class="hl">TIME</span><span class="hv" id="g4tm" style="color:var(--green)">60</span></div>
+    <div class="hi"><span class="hl">DELIVERIES</span><span class="hv" id="g4dl">0</span></div>
+  </div>
+  <div class="gamebody" style="padding-bottom:200px">
+    <canvas id="g4c" width="600" height="320"></canvas>
+    <div class="g4hint">Collect 📱💻🔋 items → bring to 🏭 recycling center</div>
+  </div>
+  <!-- d-pad -->
+  <div id="dpad">
+    <div class="dg"></div><div class="db" id="dU">▲</div><div class="dg"></div>
+    <div class="db" id="dL">◀</div><div class="dg"></div><div class="db" id="dR">▶</div>
+    <div class="dg"></div><div class="db" id="dD">▼</div><div class="dg"></div>
+  </div>
+  <div class="modal" id="g4end">
+    <div class="mbox">
+      <span class="grade" id="g4gr">🦸</span>
+      <h2 id="g4et">MISSION COMPLETE!</h2>
+      <p id="g4em"></p>
+      <div class="sbd">
+        <div class="sc"><div class="v" id="g4es">0</div><div class="l">SCORE</div></div>
+        <div class="sc"><div class="v" id="g4ed">0</div><div class="l">DELIVERIES</div></div>
+        <div class="sc"><div class="v" id="g4ei">0</div><div class="l">COLLECTED</div></div>
+      </div>
+      <div class="factbox" id="g4ef"></div>
+      <div class="mbtns">
+        <button class="pok" onclick="init4()">PLAY AGAIN</button>
+        <button class="pout" onclick="menu()">MENU</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+/* ══════════════════════════════════════════
+   SOUND ENGINE
+══════════════════════════════════════════ */
+let AC=null,bgTid=null,bgG=null,muted=false;
+function ac(){
+  if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();
+  if(AC.state==='suspended')AC.resume();
+  return AC;
+}
+function tone(f,tp,t,d,v=0.13,sl=null){
+  const c=ac(),o=c.createOscillator(),g=c.createGain();
+  o.connect(g);g.connect(c.destination);
+  o.type=tp;o.frequency.setValueAtTime(f,t);
+  if(sl)o.frequency.exponentialRampToValueAtTime(sl,t+d);
+  g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(0.001,t+d);
+  o.start(t);o.stop(t+d+0.01);
+}
+function nz(t,d,v=0.09){
+  const c=ac(),buf=c.createBuffer(1,c.sampleRate*d,c.sampleRate),da=buf.getChannelData(0);
+  for(let i=0;i<da.length;i++)da[i]=Math.random()*2-1;
+  const s=c.createBufferSource(),g=c.createGain();
+  s.buffer=buf;s.connect(g);g.connect(c.destination);
+  g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(0.001,t+d);
+  s.start(t);s.stop(t+d+0.01);
+}
+const SFX={
+  coin(){if(muted)return;const c=ac(),t=c.currentTime;tone(988,'square',t,.06,.15);tone(1318,'square',t+.06,.1,.15);},
+  wrong(){if(muted)return;const c=ac(),t=c.currentTime;tone(220,'sawtooth',t,.08,.14,110);nz(t,.1,.08);},
+  powerup(){if(muted)return;const c=ac(),t=c.currentTime;[330,392,494,659,784,988,1319].forEach((f,i)=>tone(f,'square',t+i*.055,.1,.13));},
+  levelUp(){if(muted)return;const c=ac(),t=c.currentTime;[523,659,784,1047,784,1047,1319].forEach((f,i)=>tone(f,'square',t+i*.07,.12,.15));},
+  over(){if(muted)return;const c=ac(),t=c.currentTime;[494,440,392,330].forEach((f,i)=>tone(f,'square',t+i*.22,.18,.16));},
+  blip(){if(muted)return;const c=ac(),t=c.currentTime;tone(440,'square',t,.05,.08);},
+  collect(){if(muted)return;const c=ac(),t=c.currentTime;tone(660,'square',t,.04,.11);tone(880,'square',t+.04,.06,.1);},
+  beep(u=false){if(muted)return;const c=ac(),t=c.currentTime;tone(u?880:660,'square',t,.06,.09);},
+  startBGM(){
+    if(muted||bgTid)return;
+    const c=ac();bgG=c.createGain();bgG.gain.value=0.055;bgG.connect(c.destination);
+    const M=[[659,.15],[659,.15],[0,.15],[659,.15],[0,.15],[523,.15],[659,.15],[0,.15],[784,.3],[0,.3],[392,.3],[0,.3],[523,.25],[0,.15],[392,.25],[0,.15],[330,.25],[0,.15],[440,.2],[494,.2],[466,.15],[440,.2],[392,.18],[659,.18],[784,.18],[880,.18],[698,.2],[784,.1],[659,.2],[523,.15],[587,.15],[494,.25],[0,.1]];
+    const B=[[262,.3],[0,.3],[262,.15],[262,.15],[0,.3],[196,.3],[0,.3],[196,.15],[196,.15],[0,.3],[174,.3],[0,.3],[220,.3],[0,.3],[196,.3],[0,.3],[262,.15],[262,.15],[0,.3]];
+    let alive=true;
+    function sched(){
+      if(!alive||muted)return;
+      const st=c.currentTime;let t=st;
+      M.forEach(([f,d])=>{if(f>0){const o=c.createOscillator(),g=c.createGain();o.type='square';o.frequency.value=f;o.connect(g);g.connect(bgG);g.gain.setValueAtTime(.5,t);g.gain.exponentialRampToValueAtTime(.001,t+d*.9);o.start(t);o.stop(t+d);}t+=d;});
+      let bt=st;B.forEach(([f,d])=>{if(f>0){const o=c.createOscillator(),g=c.createGain();o.type='triangle';o.frequency.value=f;o.connect(g);g.connect(bgG);g.gain.setValueAtTime(.3,bt);g.gain.exponentialRampToValueAtTime(.001,bt+d*.8);o.start(bt);o.stop(bt+d);}bt+=d;});
+      const dur=M.reduce((s,[,d])=>s+d,0);
+      bgTid=setTimeout(sched,dur*1000-100);
+    }
+    sched();
+  },
+  stopBGM(){clearTimeout(bgTid);bgTid=null;if(bgG){try{bgG.gain.setValueAtTime(0,ac().currentTime);}catch(e){}}bgG=null;}
+};
+function toggleMute(){
+  muted=!muted;
+  document.getElementById('mbtn').textContent=muted?'🔇':'🔊';
+  if(muted)SFX.stopBGM();else SFX.startBGM();
+}
+
+/* ══════════════════════════════════════════
+   MENU PARTICLES
+══════════════════════════════════════════ */
+(function(){
+  const bg=document.getElementById('mbg');
+  const cols=['#00ff88','#00e5ff','#ffd600','#ff4d8d'];
+  const ems=['📱','💻','🔋','⌨️','🖱','📷','🎮'];
+  for(let i=0;i<16;i++){
+    const p=document.createElement('div');p.className='ptcl';
+    p.style.cssText=`left:${Math.random()*100}%;width:${5+Math.random()*7}px;height:${5+Math.random()*7}px;background:${cols[i%4]};opacity:${.07+Math.random()*.17};animation-duration:${8+Math.random()*12}s;animation-delay:${Math.random()*10}s`;
+    bg.appendChild(p);
+    if(i%3===0){const e=document.createElement('div');e.style.cssText=`position:absolute;left:${Math.random()*88}%;font-size:${14+Math.random()*14}px;opacity:${.04+Math.random()*.06};animation:pfloat ${11+Math.random()*13}s linear infinite;animation-delay:${Math.random()*11}s`;e.textContent=ems[i%ems.length];bg.appendChild(e);}
+  }
+})();
+
+/* ══════════════════════════════════════════
+   SCREEN MANAGER
+══════════════════════════════════════════ */
+let cur=null; // current game: null|1|2|3|4
+
+function showPage(id){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));
+  document.getElementById(id).classList.add('on');
+  window.scrollTo(0,0);
+}
+function menu(){
+  if(cur===2)kill2();
+  if(cur===4)kill4();
+  cur=null;
+  document.getElementById('dpad').classList.remove('on');
+  SFX.blip();
+  showPage('pg-menu');
+}
+function go(n){
+  SFX.blip();SFX.startBGM();
+  cur=n;
+  showPage('pg-'+n);
+  if(n===1)init1();
+  else if(n===2)init2();
+  else if(n===3)init3();
+  else init4();
+}
+
+/* ══════════════════════════════════════════
+   GAME 1 — TAP SORT
+══════════════════════════════════════════ */
+const ITEMS1=[
+  {i:'📱',n:'OLD PHONE',b:'ewaste',f:'Smartphones contain gold, silver, copper and rare earths. Always use an e-waste drop-off!'},
+  {i:'🔋',n:'BATTERY',b:'ewaste',f:'Batteries contain cadmium, lead & mercury — toxic in landfill. Recycle at dedicated points.'},
+  {i:'💻',n:'LAPTOP',b:'ewaste',f:'A laptop contains 60+ periodic-table elements, many recoverable through recycling.'},
+  {i:'⌨️',n:'KEYBOARD',b:'ewaste',f:'Keyboards contain circuit boards with brominated flame retardants — hazardous in landfill.'},
+  {i:'🖱',n:'MOUSE',b:'ewaste',f:'Even small devices contain valuable copper wiring and recyclable plastic.'},
+  {i:'📰',n:'NEWSPAPER',b:'recycle',f:'Newspaper is 100% recyclable and already made from recycled paper. Always recycle it!'},
+  {i:'🍾',n:'GLASS BOTTLE',b:'recycle',f:'Glass recycles endlessly without losing quality. One tonne saves 315 kg of CO₂.'},
+  {i:'🥤',n:'PLASTIC CUP',b:'recycle',f:'Most plastic cups are recyclable — check for the triangle symbol on the bottom.'},
+  {i:'📦',n:'CARDBOARD',b:'recycle',f:'Recycling one tonne of cardboard saves 17 trees and 7,000 gallons of water.'},
+  {i:'🍌',n:'BANANA PEEL',b:'trash',f:'Organic waste goes in compost or general trash — not with electronics!'},
+  {i:'🧃',n:'JUICE BOX',b:'trash',f:'Tetra packs are hard to recycle due to mixed materials. Check local guidelines.'},
+  {i:'🎮',n:'GAME PAD',b:'ewaste',f:'Gaming controllers use cobalt-heavy batteries. Cobalt mining has serious human-rights concerns.'},
+];
+let s1={},s1busy=false;
+
+function init1(){
+  document.getElementById('g1end').classList.remove('on');
+  document.getElementById('g1toast').style.display='none';
+  s1busy=false;
+  const items=[...ITEMS1].sort(()=>Math.random()-.5);
+  s1={items,idx:0,score:0,correct:0,wrong:0};
+  const dc=document.getElementById('g1dots');dc.innerHTML='';
+  items.forEach((_,i)=>{const d=document.createElement('div');d.className='dot'+(i===0?' now':'');d.id='d'+i;dc.appendChild(d);});
+  showItem1();updateHUD1();
+}
+function showItem1(){
+  const it=s1.items[s1.idx];
+  document.getElementById('g1ico').textContent=it.i;
+  document.getElementById('g1nm').textContent=it.n;
+}
+function tap(bin){
+  if(s1busy)return;
+  const it=s1.items[s1.idx];if(!it)return;
+  s1busy=true;
+  const ok=it.b===bin;
+  const el=document.getElementById('b-'+bin);
+  el.classList.add(ok?'fok':'fbad');
+  setTimeout(()=>el.classList.remove('fok','fbad'),380);
+  if(ok){SFX.coin();s1.score+=10;s1.correct++;}
+  else{SFX.wrong();s1.score=Math.max(0,s1.score-5);s1.wrong++;}
+  const dot=document.getElementById('d'+s1.idx);
+  if(dot)dot.className='dot '+(ok?'ok':'bad');
+  s1.idx++;
+  if(s1.idx<s1.items.length){const nd=document.getElementById('d'+s1.idx);if(nd)nd.className='dot now';}
+  updateHUD1();
+  // show toast
+  const t=document.getElementById('g1toast');
+  document.getElementById('g1ti').textContent=ok?'✅':'❌';
+  const ttl=document.getElementById('g1tttl');ttl.textContent=ok?'CORRECT! +10 PTS':'WRONG! -5 PTS';ttl.style.color=ok?'var(--green)':'var(--red)';
+  document.getElementById('g1tfact').textContent=it.f;
+  t.className='toast'+(ok?'':' bad');t.style.display='block';
+}
+function g1next(){
+  document.getElementById('g1toast').style.display='none';
+  s1busy=false;SFX.blip();
+  if(s1.idx>=s1.items.length)end1();else showItem1();
+}
+function updateHUD1(){
+  document.getElementById('g1sc').textContent=s1.score;
+  document.getElementById('g1lft').textContent=s1.items.length-s1.idx;
+  document.getElementById('g1cr').textContent=s1.correct;
+}
+function end1(){
+  SFX.levelUp();
+  const p=s1.correct/ITEMS1.length;
+  document.getElementById('g1etitle').textContent=p>=.8?'🏆 EXCELLENT!':p>=.5?'♻ GOOD EFFORT!':'💡 KEEP LEARNING!';
+  document.getElementById('g1erc').textContent=s1.correct;
+  document.getElementById('g1erw').textContent=s1.wrong;
+  document.getElementById('g1ers').textContent=s1.score;
+  document.getElementById('g1end').classList.add('on');
+}
+
+/* ══════════════════════════════════════════
+   GAME 2 — CATCHER
+══════════════════════════════════════════ */
+let raf2=null,run2=false;
+const k2={L:false,R:false};
+const EWS=['📱','💻','🔋','⌨️','🖱','🎮','📷','🔌'];
+const BAD=['🍌','🍕','🗑️','🍎','☕','🧸'];
+
+function init2(){
+  document.getElementById('g2end').classList.remove('on');
+  const cv=document.getElementById('g2c'),ctx=cv.getContext('2d');
+  const W=600,H=400;cv.width=W;cv.height=H;
+  let score=0,lives=3,level=1,caught=0,missed=0,fr=0;
+  let truck={x:W/2-40,y:H-72,w:80,h:55,spd:7};
+  let items=[],parts=[];
+
+  function spawn(){
+    const ew=Math.random()<.6,e=ew?EWS[0|Math.random()*EWS.length]:BAD[0|Math.random()*BAD.length];
+    items.push({x:30+Math.random()*(W-60),y:-30,e,ew,spd:.8+Math.random()*.7+level*.2,sz:34,ang:0,sp:(Math.random()-.5)*.1});
+  }
+  function burst(x,y,col){for(let i=0;i<8;i++)parts.push({x,y,vx:(Math.random()-.5)*6,vy:(Math.random()-2)*4,life:1,col,sz:4+Math.random()*4});}
+  function updLives(){document.getElementById('g2lv').textContent='❤'.repeat(Math.max(0,lives));}
+  function doEnd(){end2(score,caught,missed);}
+
+  function upd(){
+    if(!run2)return;fr++;
+    if(k2.L)truck.x=Math.max(0,truck.x-truck.spd);
+    if(k2.R)truck.x=Math.min(W-truck.w,truck.x+truck.spd);
+    if(fr%Math.max(28,88-level*5)===0)spawn();
+    if(fr%600===0&&level<5){level++;SFX.levelUp();document.getElementById('g2lel').textContent=level;}
+    items=items.filter(it=>{
+      it.y+=it.spd;it.ang+=it.sp;
+      if(it.y>H+30){if(it.ew){lives--;missed++;updLives();if(lives<=0){doEnd();return false;}}return false;}
+      if(it.x>truck.x-12&&it.x<truck.x+truck.w+12&&it.y+it.sz>truck.y&&it.y<truck.y+truck.h){
+        if(it.ew){SFX.coin();score+=10;caught++;burst(it.x,it.y,'#00ff88');}
+        else{SFX.wrong();lives--;missed++;burst(it.x,it.y,'#ff3d3d');updLives();if(lives<=0){doEnd();return false;}}
+        document.getElementById('g2sc').textContent=score;return false;
+      }
+      return true;
+    });
+    parts=parts.filter(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.2;p.life-=.05;return p.life>0;});
+  }
+  function drw(){
+    ctx.fillStyle='#0a0e1a';ctx.fillRect(0,0,W,H);
+    for(let i=0;i<20;i++){ctx.fillStyle='rgba(0,229,255,.13)';ctx.fillRect(10+i*30,(fr*.5+i*20)%(H-20),2,2);}
+    ctx.fillStyle='#111827';ctx.fillRect(0,H-80,W,80);
+    ctx.strokeStyle='#1e2d45';ctx.lineWidth=1;
+    for(let x=0;x<W;x+=60){ctx.beginPath();ctx.moveTo(x,H-80);ctx.lineTo(x,H-20);ctx.stroke();}
+    ctx.fillStyle='#0f1729';ctx.fillRect(0,H-20,W,20);
+    ctx.strokeStyle='#ffd600';ctx.lineWidth=2;ctx.setLineDash([20,15]);
+    ctx.beginPath();ctx.moveTo(0,H-10);ctx.lineTo(W,H-10);ctx.stroke();ctx.setLineDash([]);
+    // tap hints
+    ctx.globalAlpha=.07;ctx.fillStyle='#00ff88';ctx.font='bold 54px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText('◀',70,H/2);ctx.fillText('▶',W-70,H/2);ctx.globalAlpha=1;
+    // items
+    items.forEach(it=>{
+      ctx.save();ctx.translate(it.x,it.y);ctx.rotate(it.ang);
+      ctx.font=it.sz+'px serif';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.shadowColor=it.ew?'#00ff88':'#ff3d3d';ctx.shadowBlur=8;ctx.globalAlpha=it.ew?1:.85;
+      ctx.fillText(it.e,0,0);ctx.restore();ctx.globalAlpha=1;ctx.shadowBlur=0;
+    });
+    // truck
+    const tx=truck.x,ty=truck.y,tw=truck.w,th=truck.h;
+    ctx.fillStyle='#00ff88';ctx.beginPath();ctx.roundRect(tx,ty,tw,th-12,6);ctx.fill();
+    ctx.fillStyle='#00cc66';ctx.fillRect(tx+6,ty+6,tw-12,th-24);
+    ctx.fillStyle='#111';
+    ctx.beginPath();ctx.arc(tx+14,ty+th-8,10,0,Math.PI*2);ctx.fill();
+    ctx.beginPath();ctx.arc(tx+tw-14,ty+th-8,10,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#333';
+    ctx.beginPath();ctx.arc(tx+14,ty+th-8,5,0,Math.PI*2);ctx.fill();
+    ctx.beginPath();ctx.arc(tx+tw-14,ty+th-8,5,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='rgba(0,229,255,.6)';ctx.fillRect(tx+tw*.3,ty+4,tw*.4,12);
+    ctx.font='bold 14px sans-serif';ctx.fillStyle='#000';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('♻',tx+tw/2,ty+th/2+2);
+    // particles
+    parts.forEach(p=>{ctx.globalAlpha=p.life;ctx.fillStyle=p.col;ctx.beginPath();ctx.arc(p.x,p.y,p.sz,0,Math.PI*2);ctx.fill();});ctx.globalAlpha=1;
+  }
+  function loop(){if(!run2)return;upd();drw();raf2=requestAnimationFrame(loop);}
+  run2=true;k2.L=false;k2.R=false;
+  document.getElementById('g2sc').textContent='0';document.getElementById('g2lel').textContent='1';updLives();loop();
+}
+function kill2(){run2=false;if(raf2)cancelAnimationFrame(raf2);k2.L=false;k2.R=false;}
+function end2(score,caught,missed){
+  kill2();SFX.over();
+  document.getElementById('g2ec').textContent=caught;
+  document.getElementById('g2em2').textContent=missed;
+  document.getElementById('g2es').textContent=score;
+  document.getElementById('g2gr').textContent=score>=100?'🏆':score>=50?'♻':'🔋';
+  document.getElementById('g2et').textContent=score>=100?'E-WASTE CHAMPION!':score>=50?'GOOD RECYCLER!':'KEEP TRYING!';
+  document.getElementById('g2em').textContent=`You caught ${caught} e-waste items. Every device recycled keeps toxins out of our soil and water.`;
+  document.getElementById('g2end').classList.add('on');
+}
+
+// Touch zones — set up ONCE at load time
+(function(){
+  const L=document.getElementById('tzL'),R=document.getElementById('tzR');
+  L.addEventListener('touchstart',e=>{e.preventDefault();k2.L=true;},{passive:false});
+  L.addEventListener('touchend',  e=>{e.preventDefault();k2.L=false;},{passive:false});
+  L.addEventListener('touchcancel',()=>{k2.L=false;});
+  L.addEventListener('mousedown',()=>k2.L=true);
+  L.addEventListener('mouseup',  ()=>k2.L=false);
+  L.addEventListener('mouseleave',()=>k2.L=false);
+  R.addEventListener('touchstart',e=>{e.preventDefault();k2.R=true;},{passive:false});
+  R.addEventListener('touchend',  e=>{e.preventDefault();k2.R=false;},{passive:false});
+  R.addEventListener('touchcancel',()=>{k2.R=false;});
+  R.addEventListener('mousedown',()=>k2.R=true);
+  R.addEventListener('mouseup',  ()=>k2.R=false);
+  R.addEventListener('mouseleave',()=>k2.R=false);
+})();
+
+/* ══════════════════════════════════════════
+   GAME 3 — QUIZ
+══════════════════════════════════════════ */
+const QS=[
+  {i:'💻',q:'Apakah yang dimaksudkan dengan e-sisa komputer?',o:["Peralatan komputer baru yang sedang digunakan","Peralatan komputer yang rosak, usang atau tidak lagi digunakan","Perisian komputer berbayar","Permainan komputer dalam talian"],a:1},
+  {i:'♻️',q:'Berapakah peratus e-sisa di Malaysia yang dikitar semula?',o:["50%","20%","10%","80%"],a:1},
+  {i:'🗑️',q:'Ke manakah kebanyakan e-sisa di Malaysia berakhir?',o:["Pusat pembaikan komputer","Kedai elektronik","Tapak pelupusan sampah atau laluan tidak formal","Kilang pembuatan"],a:2},
+  {i:'🖥️',q:'Nyatakan satu contoh e-sisa komputer.',o:["Buku nota","Monitor, CPU, papan kekunci atau tetikus","Telefon mainan","Meja belajar"],a:1},
+  {i:'☣️',q:'Mengapakah e-sisa dianggap berbahaya kepada alam sekitar?',o:["Ia boleh digunakan semula","Ia boleh dijual semula","Ia ringan dan mudah dibuang","Mengandungi bahan toksik yang boleh mencemarkan tanah dan air"],a:3},
+  {i:'🧪',q:'Apakah logam berat yang terdapat dalam e-sisa?',o:["Emas dan perak","Besi dan aluminium","Plumbum dan merkuri","Tembaga dan karbon"],a:2},
+  {i:'🧍‍♂️',q:'Apakah kesan pencemaran e-sisa terhadap manusia?',o:["Meningkatkan daya ingatan","Menyebabkan penyakit kronik akibat keracunan logam berat","Menjadikan manusia lebih kuat","Tiada kesan kepada manusia"],a:1},
+  {i:'🔐',q:'Apakah langkah pertama sebelum melupuskan komputer lama?',o:["Menjual komputer tersebut","Memadam semua data peribadi","Memasang permainan baharu","Menukar warna skrin"],a:1},
+  {i:'🔒',q:'Mengapakah data perlu dipadam sebelum komputer dilupuskan?',o:["Untuk mempercepatkan komputer","Untuk melindungi privasi dan maklumat pengguna","Untuk menambah storan","Untuk menghidupkan komputer"],a:1},
+  {i:'🔧',q:'Apakah yang perlu dilakukan jika komputer lama masih boleh digunakan?',o:["Dibuang terus","Dibaiki atau digunakan semula","Dibiarkan rosak","Disejukkan dalam peti sejuk"],a:1},
+];
+let s3={},qTid=null;
+
+function init3(){
+  document.getElementById('g3end').classList.remove('on');
+  s3={qs:[...QS].sort(()=>Math.random()-.5),idx:0,score:0,streak:0,correct:0,wrong:0};
+  document.getElementById('g3sc').textContent='0';document.getElementById('g3str').textContent='0';
+  showQ();
+}
+function showQ(){
+  if(s3.idx>=s3.qs.length){end3();return;}
+  const q=s3.qs[s3.idx];
+  document.getElementById('qpg').textContent=`S ${s3.idx+1} / ${s3.qs.length}`;
+  document.getElementById('qico').textContent=q.i;
+  document.getElementById('qtxt').textContent=q.q;
+  const c=document.getElementById('qopts');c.innerHTML='';
+  ['A','B','C','D'].forEach((l,i)=>{
+    const b=document.createElement('button');b.className='qopt';
+    b.innerHTML=`<span class="qltr">${l}</span>${q.o[i]}`;
+    b.addEventListener('click',()=>ansQ(i,q));
+    c.appendChild(b);
+  });
+  let tl=20;
+  document.getElementById('qtim').textContent=tl;
+  const rf=document.getElementById('qrf');rf.style.stroke='#00ff88';rf.style.strokeDashoffset='0';rf.style.transition='stroke-dashoffset 1s linear,stroke .3s';
+  clearInterval(qTid);
+  qTid=setInterval(()=>{
+    tl--;document.getElementById('qtim').textContent=tl;
+    rf.style.strokeDashoffset=`${138*(1-tl/20)}`;
+    if(tl<=5){rf.style.stroke='#ff3d3d';SFX.beep(true);}
+    else if(tl<=10){rf.style.stroke='#ffd600';SFX.beep();}
+    if(tl<=0){clearInterval(qTid);ansQ(-1,q);}
+  },1000);
+}
+function ansQ(chosen,q){
+  clearInterval(qTid);
+  const ok=chosen===q.a;
+  document.querySelectorAll('.qopt').forEach((b,i)=>{b.disabled=true;if(i===q.a)b.classList.add('ok');else if(i===chosen)b.classList.add('bad');});
+  if(ok){
+    SFX.coin();
+    const bonus=parseInt(document.getElementById('qtim').textContent)||0;
+    s3.score+=10+bonus*2+(s3.streak*5);s3.streak++;s3.correct++;
+    if(s3.streak%3===0)SFX.powerup();
+  }else{SFX.wrong();s3.streak=0;s3.wrong++;}
+  document.getElementById('g3sc').textContent=s3.score;document.getElementById('g3str').textContent=s3.streak;
+  s3.idx++;setTimeout(showQ,1400);
+}
+function end3(){
+  const p=s3.correct/s3.qs.length;
+  if(p>=.8)SFX.levelUp();else SFX.over();
+  document.getElementById('g3gr').textContent=p>=.8?'🏆':p>=.5?'🌿':'📚';
+  document.getElementById('g3et').textContent=p>=.8?'E-WASTE EXPERT!':p>=.5?'GOOD KNOWLEDGE!':'KEEP LEARNING!';
+  document.getElementById('g3em').textContent=`${s3.correct}/${s3.qs.length} Correct answer. ${p>=.8?"You are an environmental hero.!":'Every fact you learn helps protect our earth..'}`;
+  document.getElementById('g3ec').textContent=s3.correct;document.getElementById('g3ew').textContent=s3.wrong;document.getElementById('g3es').textContent=s3.score;
+  document.getElementById('g3end').classList.add('on');
+}
+
+/* ══════════════════════════════════════════
+   GAME 4 — RECYCLING HERO
+══════════════════════════════════════════ */
+let raf4=null,run4=false;
+const k4={U:false,D:false,L:false,R:false};
+const EW4=['📱','💻','🔋','⌨️','🖱','🎮','📷','🔌','💾','⌚'];
+const F4=['Recycling 1M phones recovers 35,000 lbs of copper!','E-waste holds 7% of world gold reserves.','Proper recycling creates 6× more jobs than landfill.','1 recycled laptop saves energy for 3,600 hrs of TV.'];
+
+// D-pad — bind once at load
+(function(){
+  const map={dU:'U',dD:'D',dL:'L',dR:'R'};
+  Object.entries(map).forEach(([id,dir])=>{
+    const el=document.getElementById(id);
+    if(!el)return;
+    const on=()=>{k4[dir]=true;el.classList.add('pressed');};
+    const off=()=>{k4[dir]=false;el.classList.remove('pressed');};
+    el.addEventListener('touchstart',e=>{e.preventDefault();on();},{passive:false});
+    el.addEventListener('touchend',  e=>{e.preventDefault();off();},{passive:false});
+    el.addEventListener('touchcancel',off);
+    el.addEventListener('mousedown',on);
+    el.addEventListener('mouseup',off);
+    el.addEventListener('mouseleave',off);
+  });
+})();
+
+function init4(){
+  document.getElementById('g4end').classList.remove('on');
+  document.getElementById('dpad').classList.add('on');
+  const cv=document.getElementById('g4c'),ctx=cv.getContext('2d');
+  const W=600,H=320;cv.width=W;cv.height=H;
+  const T=40,COLS=W/T,ROWS=H/T;
+  const hero={x:3*T,y:3*T,w:28,h:32,spd:3,carry:0};
+  const ctr={x:W-3*T,y:T,w:2*T,h:2*T};
+  let score=0,del=0,tot=0,tl=60,fc=0,floats=[],items=[],timId=null;
+
+  function spawnItems(){
+    items=[];
+    for(let i=0;i<8;i++){
+      let nx=0,ny=0,ok=false,tries=0;
+      while(!ok&&tries<40){
+        nx=1+0|Math.random()*(COLS-2);ny=2+0|Math.random()*(ROWS-3);
+        if(!(nx*T>=ctr.x-T&&ny*T<=ctr.y+ctr.h+T))ok=true;tries++;
+      }
+      items.push({x:nx*T,y:ny*T,e:EW4[i%EW4.length],done:false,b:Math.random()*Math.PI*2});
+    }
+  }
+  function upd(){
+    if(!run4)return;fc++;
+    let mx=0,my=0;
+    if(k4.L)mx=-hero.spd;if(k4.R)mx=hero.spd;
+    if(k4.U)my=-hero.spd;if(k4.D)my=hero.spd;
+    hero.x=Math.max(0,Math.min(W-hero.w,hero.x+mx));
+    hero.y=Math.max(0,Math.min(H-hero.h,hero.y+my));
+    items.forEach(it=>{
+      if(it.done)return;it.b+=.08;
+      if(hero.x<it.x+T&&hero.x+hero.w>it.x&&hero.y<it.y+T&&hero.y+hero.h>it.y){
+        it.done=true;hero.carry++;tot++;SFX.collect();
+        floats.push({x:hero.x+14,y:hero.y,t:'+ITEM!',c:'#ffd600',l:1});
+        document.getElementById('g4it').textContent=hero.carry;
+      }
+    });
+    if(hero.carry>0&&hero.x<ctr.x+ctr.w&&hero.x+hero.w>ctr.x&&hero.y<ctr.y+ctr.h&&hero.y+hero.h>ctr.y){
+      const pts=hero.carry*20;score+=pts;del++;SFX.powerup();
+      floats.push({x:ctr.x+ctr.w/2,y:ctr.y-10,t:`+${pts}!`,c:'#00ff88',l:1.5});
+      hero.carry=0;
+      document.getElementById('g4sc').textContent=score;
+      document.getElementById('g4dl').textContent=del;
+      document.getElementById('g4it').textContent='0';
+      if(items.every(it=>it.done))spawnItems();
+    }
+  }
+  function drw(){
+    ctx.fillStyle='#0a0e1a';ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle='#1a2235';ctx.lineWidth=.5;
+    for(let r=0;r<=ROWS;r++){ctx.beginPath();ctx.moveTo(0,r*T);ctx.lineTo(W,r*T);ctx.stroke();}
+    for(let c=0;c<=COLS;c++){ctx.beginPath();ctx.moveTo(c*T,0);ctx.lineTo(c*T,H);ctx.stroke();}
+    // buildings
+    [[1,1],[4,1],[8,1],[11,1],[1,5],[4,5],[8,5]].forEach(([c,r])=>{
+      if(c*T+T*2>W||r*T+T*2>H)return;
+      ctx.fillStyle='rgba(17,24,39,.85)';ctx.fillRect(c*T+2,r*T+2,T*2-4,T*2-4);
+      ctx.strokeStyle='#1e2d45';ctx.lineWidth=1;ctx.strokeRect(c*T+2,r*T+2,T*2-4,T*2-4);
+    });
+    // recycling center
+    ctx.fillStyle='rgba(0,50,30,.8)';ctx.fillRect(ctr.x,ctr.y,ctr.w,ctr.h);
+    ctx.strokeStyle='#00ff88';ctx.lineWidth=2;ctx.strokeRect(ctr.x,ctr.y,ctr.w,ctr.h);
+    ctx.shadowColor='#00ff88';ctx.shadowBlur=10;
+    ctx.font='22px serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText('🏭',ctr.x+ctr.w/2,ctr.y+ctr.h/2-5);ctx.shadowBlur=0;
+    ctx.font='bold 7px sans-serif';ctx.fillStyle='#00ff88';ctx.fillText('RECYCLE',ctr.x+ctr.w/2,ctr.y+ctr.h-6);
+    // items
+    items.filter(it=>!it.done).forEach(it=>{
+      ctx.shadowColor='#ffd600';ctx.shadowBlur=7;
+      ctx.font='20px serif';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText(it.e,it.x+T/2,it.y+T/2+Math.sin(it.b)*3);ctx.shadowBlur=0;
+    });
+    // hero
+    ctx.shadowColor='#00e5ff';ctx.shadowBlur=10;
+    ctx.font='24px serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText('🦸',hero.x+hero.w/2,hero.y+hero.h/2);ctx.shadowBlur=0;
+    if(hero.carry>0){
+      ctx.font='12px serif';ctx.fillText('📦',hero.x+hero.w/2+11,hero.y+4);
+      ctx.font='bold 8px sans-serif';ctx.fillStyle='#ffd600';ctx.fillText(hero.carry,hero.x+hero.w/2+17,hero.y+5);
+    }
+    // float texts
+    floats=floats.filter(f=>{
+      f.y-=1.5;f.l-=.02;
+      ctx.globalAlpha=Math.max(0,f.l);ctx.font='bold 13px sans-serif';ctx.fillStyle=f.c;ctx.textAlign='center';
+      ctx.fillText(f.t,f.x,f.y);ctx.globalAlpha=1;return f.l>0;
+    });
+    // timer bar
+    const p=tl/60;ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillRect(0,0,W,7);
+    ctx.fillStyle=p>.5?'#00ff88':p>.25?'#ffd600':'#ff3d3d';ctx.fillRect(0,0,W*p,7);
+  }
+  function loop(){if(!run4)return;upd();drw();raf4=requestAnimationFrame(loop);}
+
+  spawnItems();
+  timId=setInterval(()=>{
+    if(!run4){clearInterval(timId);return;}
+    tl--;
+    const te=document.getElementById('g4tm');te.textContent=tl;te.style.color=tl>30?'#00ff88':tl>15?'#ffd600':'#ff3d3d';
+    if(tl<=10&&tl>0)SFX.beep(tl<=5);
+    if(tl<=0){clearInterval(timId);end4(score,del,tot);}
+  },1000);
+  run4=true;
+  document.getElementById('g4sc').textContent='0';document.getElementById('g4it').textContent='0';document.getElementById('g4dl').textContent='0';document.getElementById('g4tm').textContent='60';
+  loop();
+}
+function kill4(){
+  run4=false;if(raf4)cancelAnimationFrame(raf4);
+  Object.keys(k4).forEach(k=>k4[k]=false);
+  document.querySelectorAll('.db').forEach(b=>b.classList.remove('pressed'));
+  document.getElementById('dpad').classList.remove('on');
+}
+function end4(score,del,tot){
+  kill4();SFX.over();
+  document.getElementById('g4gr').textContent=score>=300?'🏆':score>=150?'🦸':score>=50?'🌿':'🔋';
+  document.getElementById('g4et').textContent=score>=300?'CITY HERO!':score>=150?'ECO WARRIOR!':'KEEP TRYING!';
+  document.getElementById('g4em').textContent=`${del} deliveries, ${tot} items collected! ${score>=150?'The city is cleaner!':'Every delivery counts.'}`;
+  document.getElementById('g4es').textContent=score;document.getElementById('g4ed').textContent=del;document.getElementById('g4ei').textContent=tot;
+  document.getElementById('g4ef').textContent=F4[0|Math.random()*F4.length];
+  document.getElementById('g4end').classList.add('on');
+}
+
+/* ══════════════════════════════════════════
+   KEYBOARD — desktop
+══════════════════════════════════════════ */
+document.addEventListener('keydown',e=>{
+  if(cur===2){if(e.key==='ArrowLeft')k2.L=true;if(e.key==='ArrowRight')k2.R=true;}
+  if(cur===4){
+    if(e.key==='ArrowLeft' ||e.key==='a')k4.L=true;
+    if(e.key==='ArrowRight'||e.key==='d')k4.R=true;
+    if(e.key==='ArrowUp'   ||e.key==='w')k4.U=true;
+    if(e.key==='ArrowDown' ||e.key==='s')k4.D=true;
+  }
+  if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))e.preventDefault();
+});
+document.addEventListener('keyup',e=>{
+  if(e.key==='ArrowLeft' ||e.key==='a'){k2.L=false;k4.L=false;}
+  if(e.key==='ArrowRight'||e.key==='d'){k2.R=false;k4.R=false;}
+  if(e.key==='ArrowUp'   ||e.key==='w')k4.U=false;
+  if(e.key==='ArrowDown' ||e.key==='s')k4.D=false;
+});
+
+// stop scroll during canvas games only
+document.addEventListener('touchmove',e=>{
+  if(cur===2||cur===4)e.preventDefault();
+},{passive:false});
+</script>
+</body>
+</html>
